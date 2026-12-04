@@ -1,29 +1,51 @@
+# Financial Prediction AI — v0.2
 
-# Financial Prediction AI
+Een Python-leerproject voor het voorspellen van de omzet van een fictief bedrijf. Deze versie sluit de fase Linear Regression af.
 
-A Python machine learning project focused on financial
-data analysis and revenue prediction.
+## Wat doet het programma?
 
-## Technologies
-- Python
-- Pandas
-- Matplotlib
-- Scikit-learn
+- Leest data/omzet.csv en berekent samenvattende statistieken en correlaties.
+- Bewaart grafieken van advertentiebudget en websitebezoekers tegenover omzet.
+- Deelt de maanden chronologisch op: 75% trainen en 25% testen (shuffle=False).
+- Vergelijkt drie modellen op dezelfde testmaanden: laatste omzet, Linear Regression met budget, Linear Regression met budget + bezoekers.
+- Berekent MAE en schrijft de testresultaten en een vergelijkingsgrafiek naar de map resultaten/.
+- Controleert de handmatige regressieberekening met predict().
 
-## Current Features
-- Financial data analysis
-- Data visualization
-- Linear Regression
-- Multiple Linear Regression
-- Train/test evaluation
-- Mean Absolute Error (MAE)
+## Installeren en starten
 
-## Future Development
-- Neural networks
-- Deep learning with PyTorch
-- Evolutionary algorithms
-- Automatic neural network architecture optimization
+Python 3 is vereist. Installeer de pakketten met:
 
-## Dataset
-Currently uses a small synthetic dataset for learning
-and experimentation.
+    python3 -m pip install -r requirements.txt
+
+Start daarna:
+
+    python3 main.py
+
+## Resultaten op de fictieve dataset
+
+| Methode | MAE op maand 10-12 |
+| --- | ---: |
+| Basismodel (laatste bekende omzet) | €4.166,67 |
+| Model 1 (advertentiebudget) | €482,51 |
+| Model 2 (advertentiebudget + bezoekers) | €548,46 |
+
+Model 1 heeft hier de laagste fout, maar de dataset telt slechts 12 fictieve maanden en 3 testmaanden.
+Dit bewijst niet dat het model betrouwbaar zal voorspellen op echte bedrijfsgegevens.
+
+## Bestanden
+
+- main.py: analyse, training, voorspellingen en evaluatie
+- data/omzet.csv: fictieve trainingsgegevens
+- requirements.txt: benodigde Python-pakketten
+- resultaten/: automatisch gegenereerde CSV en PNG-bestanden (niet gecommit)
+
+## Beperkingen
+
+- De getoonde resultaten zijn uitsluitend van fictieve gegevens.
+- Toekomstige bezoekersaantallen mogen niet als input worden gebruikt als ze bij de voorspelling nog onbekend zijn (data leakage).
+- Meer inputvariabelen zorgen niet automatisch voor een lagere voorspelfout.
+- Het basismodel gebruikt de laatste trainingsomzet voor alle drie de testmaanden.
+
+## Volgende fase
+
+Neurale netwerken zelf programmeren met Python en NumPy: neuronen, gewichten, bias, loss, gradient descent en backpropagation. Daarna evolutionaire optimalisatie van netwerkarchitecturen.
