@@ -1,166 +1,154 @@
-from sklearn.linear_model import LinearRegression
+"""Financial Prediction AI v0.2 — vergelijking van drie eenvoudige omzetmodellen.
+
+Gebruikt fictieve maandgegevens uit data/omzet.csv.
+Start met: python3 main.py
+"""
+
+from pathlib import Path
+
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
+from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 
-# CSV-bestand inlezen
-df = pd.read_csv("data/omzet.csv")
 
-# Eerste vijf rijen tonen
-print(df.head())
-
-# Gemiddelde omzet berekenen
-gemiddelde = df["omzet"].mean()
-
-# hoogste waard vinden 
-hoogste_waarde = df["omzet"].max()
-
-# laagste waarde vinden 
-laagste_waarde = df["omzet"].min()
-
-# totale omzet berekenen
-totale_omzet = df["omzet"].sum()
+PROJECT_DIR = Path(__file__).resolve().parent
+DATA_FILE = PROJECT_DIR / "data" / "omzet.csv"
+RESULTS_DIR = PROJECT_DIR / "resultaten"
 
 
-print(f"Gemiddelde omzet: €{gemiddelde:.2f}")
-print(f"hoogste waarde: €{hoogste_waarde:.2f}")
-print(f"laagste waarde: €{laagste_waarde:.2f}")
-print(f"totale omzet: €{totale_omzet:.2f}")
+def main():
+    RESULTS_DIR.mkdir(exist_ok=True)
 
-##############################################################################
+    # 1. Data inlezen en verkennen
+    df = pd.read_csv(DATA_FILE)
+    nodige_kolommen = {"advertentiebudget", "bezoekers", "omzet"}
+    ontbrekend = nodige_kolommen - set(df.columns)
+    if ontbrekend:
+        raise ValueError(f"Ontbrekende kolommen in omzet.csv: {sorted(ontbrekend)}")
+    if len(df) < 4:
+        raise ValueError("Gebruik minstens 4 rijen, zodat er trainings- en testdata zijn.")
 
-# Verband tussen advertentiebudget en omzet
-correlatie = df["advertentiebudget"].corr(df["omzet"])
+    print("\n=== DATA VERKENNEN ===")
+    print(df.head())
+    print(f"Gemiddelde omzet: €{df['omzet'].mean():.2f}")
+    print(f"Hoogste omzet:    €{df['omzet'].max():.2f}")
+    print(f"Laagste omzet:    €{df['omzet'].min():.2f}")
+    print(f"Totale omzet:    €{df['omzet'].sum():.2f}")
+    print(f"Correlatie budget/omzet:   {df['advertentiebudget'].corr(df['omzet']):.2f}")
+    print(f"Correlatie bezoekers/omzet: {df['bezoekers'].corr(df['omzet']):.2f}")
 
-print(f"Correlatie: {correlatie:.2f}")
+    # 2. De twee bekende grafieken bewaren als PNG
+    for kolom, bestandsnaam in [
+        ("advertentiebudget", "budget_vs_omzet.png"),
+        ("bezoekers", "bezoekers_vs_omzet.png"),
+    ]:
+        plt.figure(figsize=(7, 4))
+        plt.scatter(df[kolom], df["omzet"])
+        plt.title(f"{kolom.capitalize()} versus omzet")
+        plt.xlabel(kolom.capitalize())
+        plt.ylabel("Omzet (€)")
+        plt.tight_layout()
+        plt.savefig(RESULTS_DIR / bestandsnaam, dpi=160)
+        plt.close()
 
-# correlatie tussen websitebezoekers en omzet
-correlatie_bezoekers = df["bezoekers"].corr(df["omzet"])
+    # 3. Dezelfde chronologische train/test-split voor beide modellen
+    X = df[["advertentiebudget"]]
+    y = df["omzet"]
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.25, shuffle=False
+    )
 
-print(f"correlatie tussen bezoekers en omzet: {correlatie_bezoekers:.2f}")
+    X_nieuw = df[["advertentiebudget", "bezoekers"]]
+    X_train2 = X_nieuw.loc[X_train.index]
+    X_test2 = X_nieuw.loc[X_test.index]
 
-#######################################################################################
+    # 4. Model 1: regressie met alleen advertentiebudget
+    test_model = LinearRegression()
+    test_model.fit(X_train, y_train)
+    test_voorspellingen = test_model.predict(X_test)
+    test_fout = mean_absolute_error(y_test, test_voorspellingen)
 
-# Grafiek maken
-plt.scatter(df["advertentiebudget"], df["omzet"])
+    # 5. Model 2: regressie met budget én bezoekers
+    test_model2 = LinearRegression()
+    test_model2.fit(X_train2, y_train)
+    test_voorspellingen2 = test_model2.predict(X_test2)
+    test_fout2 = mean_absolute_error(y_test, test_voorspellingen2)
 
-# Titels toevoegen
-plt.title("Advertentiebudget vs Omzet")
-plt.xlabel("Advertentiebudget (€)")
-plt.ylabel("Omzet (€)")
+    # 6. Basismodel: blijf de laatst bekende trainingsomzet voorspellen
+    laatste_omzet = y_train.iloc[-1]
+    basis_voorspellingen = np.full(len(y_test), laatste_omzet)
+    basis_fout = mean_absolute_error(y_test, basis_voorspellingen)
 
-# Grafiek weergeven
-plt.show()
+    print("\n=== STAP 11/12: MODELLEN VERGELIJKEN ===")
+    print(f"Basismodel:       €{basis_fout:.2f}")
+    print(f"Testfout model 1: €{test_fout:.2f}")
+    print(f"Testfout model 2: €{test_fout2:.2f}")
 
-#grafiek maken
-plt.scatter(df["bezoekers"], df["omzet"])
+    # 7. Stap 12: voorspellingen naast de werkelijke omzet zetten
+    testmaanden = (
+        df.loc[y_test.index, "maand"].to_numpy()
+        if "maand" in df.columns
+        else y_test.index.to_numpy() + 1
+    )
+    vergelijking = pd.DataFrame({
+        "maand": testmaanden,
+        "werkelijke_omzet": y_test.to_numpy(),
+        "basismodel": basis_voorspellingen,
+        "model_1_budget": test_voorspellingen,
+        "model_2_budget_bezoekers": test_voorspellingen2,
+    })
+    for naam in ["basismodel", "model_1_budget", "model_2_budget_bezoekers"]:
+        vergelijking[f"fout_{naam}"] = (
+            vergelijking["werkelijke_omzet"] - vergelijking[naam]
+        ).abs()
 
-#titels toevoegen
-plt.title("bezoekers vs omzet")
-plt.xlabel("bezoekers (aantal)")
-plt.ylabel("omzet (euros)")
+    print("\n=== VOORSPELLINGEN PER TESTMAAND ===")
+    print(vergelijking.round(2).to_string(index=False))
+    vergelijking.to_csv(RESULTS_DIR / "vergelijking_testmaanden.csv", index=False)
 
-#grafiek weergeven
-plt.show()
+    # 8. Het beste model aanwijzen op basis van deze kleine test
+    fouten = {
+        "Basismodel": basis_fout,
+        "Model 1 (budget)": test_fout,
+        "Model 2 (budget + bezoekers)": test_fout2,
+    }
+    beste_model = min(fouten, key=fouten.get)
+    print(f"\nLaagste MAE op deze testset: {beste_model}")
+    print("Let op: slechts drie fictieve testmaanden; geen bewijs voor echte prestaties.")
 
-###########################################################################################
+    # 9. De resultaten als grafiek bewaren
+    plt.figure(figsize=(9, 5))
+    plt.plot(testmaanden, y_test.to_numpy(), "o-", label="Werkelijk")
+    plt.plot(testmaanden, basis_voorspellingen, "o--", label="Basismodel")
+    plt.plot(testmaanden, test_voorspellingen, "o--", label="Model 1")
+    plt.plot(testmaanden, test_voorspellingen2, "o--", label="Model 2")
+    plt.xlabel("Maand")
+    plt.ylabel("Omzet (€)")
+    plt.title("Echte omzet versus voorspellingen")
+    plt.xticks(testmaanden)
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(RESULTS_DIR / "modelvergelijking.png", dpi=160)
+    plt.close()
 
-# Input en target bepalen
-X = df[["advertentiebudget"]]
-y = df["omzet"]
-
-# AI-model aanmaken
-model = LinearRegression()
-
-# Model trainen
-model.fit(X, y)
-
-# Nieuwe gegevens
-nieuw_budget = pd.DataFrame({
-    "advertentiebudget": [4000]
-})
-
-# Voorspelling maken
-voorspelling = model.predict(nieuw_budget)
-
-print(f"Voorspelde omzet: €{voorspelling[0]:.2f}")
-
-################################################################################################
-
-
-
-# Voorspellingen maken voor de bestaande dataset
-voorspellingen = model.predict(X)
-
-# Gemiddelde fout berekenen
-fout = mean_absolute_error(y, voorspellingen)
-
-print(f"Gemiddelde voorspelfout: €{fout:.2f}")
-
-#####################################################################################################\\
-
-
-
-# Data verdelen: 75% trainen, 25% testen
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.25, shuffle=False
-)
-
-# Nieuw model maken
-test_model = LinearRegression()
-
-# Alleen trainen met trainingsdata
-test_model.fit(X_train, y_train)
-
-# Voorspellen met testdata
-test_voorspellingen = test_model.predict(X_test)
-
-# Voorspelfout berekenen
-test_fout = mean_absolute_error(y_test, test_voorspellingen)
-
-print(f"Testfout: €{test_fout:.2f}")
-
-#############################################################################################
-
-# Voorspellingen op trainingsdata
-train_voorspellingen = test_model.predict(X_train)
-
-# Trainingsfout berekenen
-train_fout = mean_absolute_error(y_train, train_voorspellingen)
-
-print(f"Trainingsfout: €{train_fout:.2f}")
-print(f"Testfout: €{test_fout:.2f}")
-
-verschil = test_fout - train_fout
-
-print(f"Verschil: €{verschil:.2f}")
-
-#####################################################################################################
-
-X_nieuw = df[["advertentiebudget", "bezoekers"]]
-y_nieuw = df["omzet"]
-
-
-X_train2, X_test2, y_train2, y_test2 = train_test_split(
-    X_nieuw, y_nieuw, test_size=0.25, shuffle=False
-)
-
-
-# Nieuw model maken
-test_model2 = LinearRegression()
-
-# Alleen trainen met trainingsdata
-test_model2.fit(X_train2, y_train2)
-
-# Voorspellen met testdata
-test_voorspellingen2 = test_model2.predict(X_test2)
+    # 10. Handmatige regressieformule vergelijken met predict()
+    nieuwe_data = pd.DataFrame({
+        "advertentiebudget": [4000],
+        "bezoekers": [8000],
+    })
+    a, b = test_model2.coef_
+    c = test_model2.intercept_
+    omzet_voorspelling = 4000 * a + 8000 * b + c
+    voorspelling_ai = test_model2.predict(nieuwe_data)[0]
+    print("\n=== HANDMATIGE CONTROLE ===")
+    print(f"Zelf berekend: €{omzet_voorspelling:.2f}")
+    print(f"Met predict(): €{voorspelling_ai:.2f}")
+    assert np.isclose(omzet_voorspelling, voorspelling_ai)
+    print("Controle geslaagd. Bestanden staan in de map 'resultaten/'.")
 
 
-# Voorspelfout berekenen
-test_fout2 = mean_absolute_error(y_test2, test_voorspellingen2)
-
-print(f"Testfout model 1: €{test_fout:.2f}")
-print(f"Testfout model 2: €{test_fout2:.2f}")
-
-##########################################################################################
+if __name__ == "__main__":
+    main()
