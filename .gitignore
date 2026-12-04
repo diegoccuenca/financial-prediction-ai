@@ -1,4 +1,3 @@
-
 # Python
 __pycache__/
 *.pyc
@@ -13,3 +12,6 @@ venv/
 # Gevoelige bestanden
 .env
 .env.*
+
+# Automatisch gegenereerde output
+resultaten/
